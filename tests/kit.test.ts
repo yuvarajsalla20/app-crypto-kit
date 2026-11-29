@@ -73,6 +73,32 @@ describe('base64', () => {
       expect(fromBase64(Buffer.from(b).toString('base64'))).toEqual(b);
     }
   });
+
+  it('gives the same bytes without the platform decoder (plain JavaScript reader)', () => {
+    const g = globalThis as { atob?: unknown; btoa?: unknown };
+    const { atob, btoa } = g;
+    delete g.atob;
+    delete g.btoa;
+    try {
+      for (let n = 0; n < 40; n++) {
+        const b = nodeCrypto.randomBytes(n);
+        expect(Buffer.from(toBase64(b), 'base64')).toEqual(Buffer.from(b));
+        expect(Buffer.from(fromBase64(Buffer.from(b).toString('base64')))).toEqual(Buffer.from(b));
+      }
+    } finally {
+      Object.assign(g, { atob, btoa });
+    }
+  });
+
+  it('skips spaces, line breaks and missing padding, and reads a large file', () => {
+    const b = new Uint8Array(300_001).map((_, i) => (i * 7919) & 0xff);
+    const text = Buffer.from(b).toString('base64');
+    expect(Buffer.from(fromBase64(text))).toEqual(Buffer.from(b));
+    expect(toBase64(b)).toBe(text);
+    const small = nodeCrypto.randomBytes(50);
+    const wrapped = Buffer.from(small).toString('base64').replace(/(.{20})/g, '$1\n ').replace(/=+$/, '');
+    expect(Buffer.from(fromBase64(wrapped))).toEqual(Buffer.from(small));
+  });
 });
 
 describe('vault', () => {
